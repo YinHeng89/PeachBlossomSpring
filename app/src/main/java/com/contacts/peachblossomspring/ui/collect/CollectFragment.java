@@ -10,12 +10,14 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.contacts.peachblossomspring.R;
 import com.contacts.peachblossomspring.databinding.FragmentCollectBinding;
 
 public class CollectFragment extends Fragment {
 
     private FragmentCollectBinding binding;
 
+    @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              ViewGroup container, Bundle savedInstanceState) {
         CollectViewModel collectViewModel =
@@ -25,7 +27,8 @@ public class CollectFragment extends Fragment {
         View root = binding.getRoot();
 
         final TextView textView = binding.textCollect;
-        collectViewModel.getText().observe(getViewLifecycleOwner(), textView::setText);
+        collectViewModel.getTextResId().observe(getViewLifecycleOwner(),
+                resId -> textView.setText(getString(resId)));
         return root;
     }
 

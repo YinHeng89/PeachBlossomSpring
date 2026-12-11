@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">隐私通讯录</string>
-    <string name="navigation_drawer_open">Open navigation drawer</string>
-    <string name="navigation_drawer_close">Close navigation drawer</string>
+    <string name="navigation_drawer_open">打开导航抽屉</string>
+    <string name="navigation_drawer_close">关闭导航抽屉</string>
     <string name="nav_header_title">隐私通讯录</string>
     <string name="nav_header_subtitle">开发者：k332159915@gmail.com</string>
     <string name="nav_header_desc">Navigation header</string>
@@ -13,10 +13,43 @@
     <string name="Phone">联系电话</string>
     <string name="Save">保存联系人</string>
 
-
-
-    //汉堡菜单
+    <!-- 汉堡菜单 -->
     <string name="menu_home">通讯录</string>
     <string name="menu_gallery">收藏夹</string>
     <string name="menu_slideshow">关于隐私通讯录</string>
+
+    <!-- 添加联系人 -->
+    <string name="add_contact_title">添加联系人</string>
+    <string name="contact_exists">当前联系人已存在</string>
+    <string name="contact_saved">联系人已保存</string>
+    <string name="contact_save_failed">保存联系人失败</string>
+    <string name="input_required">请填写联系人姓名和电话号码</string>
+
+    <!-- 列表与删除 -->
+    <string name="delete_contact_confirm">确定要删除此联系人吗？</string>
+    <string name="delete">确定</string>
+    <string name="cancel">取消</string>
+    <string name="delete_failed">删除联系人失败</string>
+    <string name="load_failed">加载联系人失败</string>
+
+    <!-- VCF 导入 -->
+    <string name="import_success">成功导入%1$d个联系人</string>
+    <string name="import_success_with_duplicate">成功导入%1$d个联系人，忽略%2$d人</string>
+    <string name="import_all_duplicate">导入的联系人已存在</string>
+    <string name="import_failed">导入联系人失败</string>
+    <string name="import_empty">未从文件中解析到联系人</string>
+    <string name="unknown_number">未知号码</string>
+
+    <!-- 权限与后台服务 -->
+    <string name="phone_permission_required">需要电话权限才能监听来电，请在设置中授予</string>
+    <string name="overlay_permission_required">需要悬浮窗权限才能在来电时显示联系人，是否前往设置开启？</string>
+    <string name="go_settings">去设置</string>
+    <string name="notification_channel_name">来电显示服务</string>
+    <string name="notification_channel_description">来电时在屏幕上显示联系人姓名</string>
+    <string name="foreground_service_title">隐私通讯录正在运行</string>
+    <string name="foreground_service_text">正在监听来电并显示联系人信息</string>
+
+    <!-- 占位页面 -->
+    <string name="collect_placeholder">收藏夹功能待开发</string>
+    <string name="about_version">隐私通讯录 v1.0.1</string>
 </resources>

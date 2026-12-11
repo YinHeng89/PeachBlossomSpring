@@ -1,49 +1,88 @@
 package com.contacts.peachblossomspring;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+
 import com.contacts.peachblossomspring.ui.contacts.DBHelper;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class AddContactActivity extends AppCompatActivity {
 
-    private EditText nameEditText; // 姓名输入框
-    private EditText phoneEditText; // 电话输入框
-    private DBHelper dbHelper; // 数据库帮助类
+    private static final String TAG = "AddContactActivity";
+
+    private EditText nameEditText;
+    private EditText phoneEditText;
+    private DBHelper dbHelper;
+
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    /** 用 Application Context 弹 Toast，避免后台回调期间 Activity 已被销毁 */
+    private void showToast(int resId) {
+        Toast.makeText(getApplicationContext(), resId, Toast.LENGTH_SHORT).show();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_add_contact);
         if (getSupportActionBar() != null) {
-            getSupportActionBar().setTitle("添加联系人"); // 设置标题栏标题为"添加联系人"
+            getSupportActionBar().setTitle(R.string.add_contact_title);
         }
 
-        nameEditText = findViewById(R.id.nameEditText); // 获取姓名输入框控件
-        phoneEditText = findViewById(R.id.phoneEditText); // 获取电话输入框控件
-        Button submitButton = findViewById(R.id.submitButton); // 获取提交按钮控件
-        dbHelper = new DBHelper(this); // 创建数据库帮助类实例
+        nameEditText = findViewById(R.id.nameEditText);
+        phoneEditText = findViewById(R.id.phoneEditText);
+        Button submitButton = findViewById(R.id.submitButton);
+        dbHelper = new DBHelper(this);
 
         submitButton.setOnClickListener(v -> {
-            String name = nameEditText.getText().toString().trim(); // 获取输入的姓名并去除首尾空格
-            String phone = phoneEditText.getText().toString().trim(); // 获取输入的电话并去除首尾空格
-            if (!name.isEmpty() && !phone.isEmpty()) { // 判断姓名和电话是否都不为空
-                if (dbHelper.isContactExists(name, phone)) { // 判断联系人是否已存在于数据库中
-                    Toast.makeText(this, "当前联系人已存在", Toast.LENGTH_SHORT).show(); // 显示联系人已存在的提示
-                } else {
-                    dbHelper.addContact(name, phone); // 将联系人添加到数据库中
-                    Toast.makeText(this, "联系人已保存", Toast.LENGTH_SHORT).show(); // 显示联系人已保存的提示
-                    setResult(RESULT_OK); // 设置返回结果为成功
-                    finish(); // 关闭当前Activity
-                }
-            } else {
-                // 显示错误消息或提示
-                // 在此处添加逻辑以显示错误消息或提示，例如Toast或Snack bar等
+            String name = nameEditText.getText().toString().trim();
+            String phone = phoneEditText.getText().toString().trim();
+            if (name.isEmpty() || phone.isEmpty()) {
+                showToast(R.string.input_required);
+                return;
             }
-        });
 
+            // 数据库操作放到后台线程，结果切回主线程
+            executor.execute(() -> {
+                try {
+                    if (dbHelper.isContactExists(name, phone)) {
+                        mainHandler.post(() -> showToast(R.string.contact_exists));
+                        return;
+                    }
+                    long rowId = dbHelper.addContact(name, phone);
+                    if (rowId == -1) {
+                        mainHandler.post(() -> showToast(R.string.contact_save_failed));
+                        return;
+                    }
+                    mainHandler.post(() -> {
+                        showToast(R.string.contact_saved);
+                        setResult(RESULT_OK);
+                        finish();
+                    });
+                } catch (Exception e) {
+                    Log.e(TAG, "保存联系人失败", e);
+                    mainHandler.post(() -> showToast(R.string.contact_save_failed));
+                }
+            });
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        executor.shutdownNow();
+        if (dbHelper != null) {
+            dbHelper.close();
+        }
+        super.onDestroy();
     }
 }

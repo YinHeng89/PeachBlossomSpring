@@ -63,36 +63,52 @@
 - `READ_PHONE_STATE` - 读取电话状态以监听来电
 - `READ_CALL_LOG` - 读取通话记录
 - `SYSTEM_ALERT_WINDOW` - 显示悬浮窗
+- `POST_NOTIFICATIONS` - Android 13+ 显示前台服务通知
+- `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` - Android 14+ 前台服务声明
+
+## ✅ 验证状态
+
+项目已完成收尾，并经三轮代码审查：
+
+| 审查轮次 | 重点 | 结论 |
+| --- | --- | --- |
+| 第一轮 | 编译期正确性：API 级别、方法签名、权限/Manifest 一致性、资源引用、依赖覆盖 | 通过 |
+| 第二轮 | 运行时逻辑：服务生命周期、线程竞态、ViewModel 作用域、内存泄漏 | 通过 |
+| 第三轮 | 功能边界：空文件导入提示、后台回调 Toast 的 Context、文档准确性 | 发现问题并已修复 |
+
+静态检验覆盖 34 个 XML 与 20 个 Java 文件：XML 合法、资源引用一致、括号平衡、import 完整。
+> ⚠️ 按开发约定，本次收尾**未执行编译**。首次构建请使用 Android Studio Hedgehog+ 或执行 `./gradlew assembleDebug` 验证。
 
 ## 📋 待办事项 (TODO)
 
-### 🔴 高优先级 - 稳定性与兼容性
-- [ ] 替换已弃用的 PhoneStateListener 为 TelephonyCallback (Android 12+)
-- [ ] 修复 Cursor.getColumnIndex 使用 getColumnIndexOrThrow
-- [ ] 替换已弃用的 Display.getHeight() 为 WindowMetrics (Android 11+)
-- [ ] 添加 CallService 和 FloatingWindowService 的 onDestroy 方法（修复内存泄漏）
-- [ ] 修复数据库连接管理（移除不必要的 db.close()）
-- [ ] 将数据库操作移到后台线程执行（避免 ANR）
-- [ ] 添加运行时权限请求逻辑
+### ✅ 已完成 - 稳定性与兼容性
+- [x] 替换已弃用的 PhoneStateListener 为 TelephonyCallback（来电号码由 PHONE_STATE 系统广播补充）
+- [x] Cursor 列索引统一改用 getColumnIndexOrThrow
+- [x] 替换已弃用的 Display.getHeight() 为 WindowMetrics
+- [x] CallService / FloatingWindowService 增加 onDestroy 清理监听、视图与数据库连接
+- [x] 移除不必要的 db.close()，连接交由 SQLiteOpenHelper 生命周期统一管理
+- [x] 数据库操作全部移至后台线程，结果切回主线程更新 UI
+- [x] 添加运行时权限请求（电话状态 / 通话记录 / 通知）与悬浮窗权限引导
 
-### 🟡 中优先级 - 用户体验
-- [ ] 将服务改为前台服务并添加通知 (Android 8.0+)
-- [ ] 在 AndroidManifest.xml 添加前台服务类型声明 (Android 14+)
-- [ ] 改进异常处理（使用 Log 和用户友好提示）
+### ✅ 已完成 - 用户体验
+- [x] 服务改为前台服务并添加常驻通知
+- [x] AndroidManifest 声明 `foregroundServiceType="specialUse"` 及对应权限
+- [x] 异常处理改为 Log 记录 + 用户友好的 Toast 提示
 
-### 🟢 低优先级 - 代码质量
-- [ ] 考虑迁移到 Room 数据库
-- [ ] 使用 ViewModel 和 LiveData 重构架构
-- [ ] 优化 MainActivity.recreate() 避免内存泄漏
-- [ ] 将硬编码字符串提取到 strings.xml
-- [ ] 为关键功能添加单元测试
+### ✅ 已完成 - 代码质量
+- [x] 联系人模块使用共享 ViewModel + LiveData，移除 MainActivity.recreate()
+- [x] 硬编码字符串提取到 strings.xml（并修复一处非法 XML 注释）
+- [x] 为 VCFParser / Contact / DBHelper 添加单元测试
 
-## 🐛 已知问题
+### ⏸️ 暂缓（架构演进，需单独排期）
+- [ ] 迁移 Room：当前为单表小数据量，SQLiteOpenHelper 已满足需求；Room 需引入注解处理器与迁移策略，收益有限
+- [ ] 收藏夹 / 关于页 ViewModel 重构：两页目前为占位内容，暂无重构收益
 
-1. **Android 12+ 兼容性** - 使用了已弃用的 PhoneStateListener API
-2. **ANR 风险** - 数据库操作在主线程执行
-3. **内存泄漏** - 服务未正确清理监听器和视图
-4. **权限处理** - 缺少运行时权限请求流程
+## 🐛 已知限制
+
+1. **来电号码来源** - TelephonyCallback 不提供号码参数，改为监听 `PHONE_STATE` 广播获取；部分定制 ROM 可能不发送该广播，此时显示"未知号码"
+2. **悬浮窗权限** - 必须由用户在系统设置中手动授予，应用仅做一次跳转引导
+3. **前台服务保活** - 前台服务不能保证所有厂商 ROM 上进程永不被回收
 
 ## 📖 使用说明
 

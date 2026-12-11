@@ -11,63 +11,113 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
+/**
+ * VCF 联系人解析器。
+ *
+ * 支持标准 FN: / TEL: 字段以及带参数的写法（CHARSET、ENCODING、TYPE 等），
+ * 支持 Quoted-Printable 软换行，并在单次导入内按规范化号码去重。
+ */
 public class VCFParser {
+
     /**
-     * 解析VCF文件并提取联系人信息
+     * 解析 VCF 文件并提取联系人信息。
      *
-     * @param stream 包含VCF数据的输入流
-     * @return 包含联系人信息的列表
-     * @throws IOException 如果读取输入流时发生错误
+     * @param stream 包含 VCF 数据的输入流（由调用方负责关闭）
+     * @return 联系人列表
+     * @throws IOException 读取输入流失败
      */
     public List<Contact> parseContacts(InputStream stream) throws IOException {
         List<Contact> contacts = new ArrayList<>();
-        BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
-        String line;
-        String name = null;
-        String phone = null;
-        Set<String> existingPhones = new HashSet<>(); // 存储已存在的电话号码
+        Set<String> usedPhones = new HashSet<>();
 
-        while ((line = reader.readLine()) != null) {
-            if (line.startsWith("BEGIN:VCARD")) {
-                name = null;
-                phone = null;
-            } else if (line.startsWith("FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:")) {
-                name = decodeQuotedPrintable(line.substring(41)); // 解码并保存名字
-            } else if (line.startsWith("TEL;CELL:") || line.startsWith("TEL;CELL;PREF:") || line.startsWith("TEL;HOME:") || line.startsWith("TEL;WORK:")) {
-                phone = line.substring(line.indexOf(":") + 1); // 提取电话号码 //其中 || line.startsWith("TEL;WORK:") 是一条规则
-                if (existingPhones.contains(phone)) {
-                    // 如果电话号码已存在，跳过当前联系人
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            String line;
+            String name = null;
+            String phone = null;
+
+            while ((line = reader.readLine()) != null) {
+                // Quoted-Printable 软换行：行尾单个 '=' 表示与下一行拼接
+                while (line.endsWith("=")) {
+                    String next = reader.readLine();
+                    if (next == null) {
+                        break;
+                    }
+                    line = line.substring(0, line.length() - 1) + next;
+                }
+
+                if (line.startsWith("BEGIN:VCARD")) {
                     name = null;
                     phone = null;
-                } else {
-                    existingPhones.add(phone);
+                    continue;
                 }
-            } else if (line.startsWith("END:VCARD")) {
-                if (name != null && phone != null) {
-                    contacts.add(new Contact(name, phone)); // 将名字和电话号码组成一个新的Contact对象，并添加到联系人列表中
+                if (line.startsWith("END:VCARD")) {
+                    if (name != null && !name.isEmpty() && phone != null) {
+                        contacts.add(new Contact(name, phone));
+                    }
+                    name = null;
+                    phone = null;
+                    continue;
+                }
+
+                int colon = line.indexOf(':');
+                if (colon <= 0) {
+                    continue;
+                }
+                String key = line.substring(0, colon).toUpperCase(Locale.US);
+                String value = line.substring(colon + 1);
+
+                if ("FN".equals(key) || key.startsWith("FN;")) {
+                    name = decodeName(key, value);
+                } else if ("TEL".equals(key) || key.startsWith("TEL;")) {
+                    // 一张名片可能有多个号码，取第一个未重复的号码
+                    if (phone == null) {
+                        String normalized = normalizePhone(value);
+                        if (!normalized.isEmpty() && usedPhones.add(normalized)) {
+                            phone = normalized;
+                        }
+                    }
                 }
             }
         }
-
-        reader.close();
         return contacts;
     }
 
-    /**
-     * 解码Quoted-Printable编码的字符串
-     *
-     * @param encoded 经过Quoted-Printable编码的字符串
-     * @return 解码后的字符串
-     */
-    private String decodeQuotedPrintable(String encoded) {
-        QuotedPrintableCodec codec = new QuotedPrintableCodec();
-        try {
-            return codec.decode(encoded).replaceAll("E:", ""); // 解码Quoted-Printable编码的字符串，并移除"E:"
-        } catch (DecoderException e) {
-            e.printStackTrace();
-            return encoded;
+    private String decodeName(String key, String value) {
+        if (key.contains("ENCODING=QUOTED-PRINTABLE")) {
+            return decodeQuotedPrintable(value);
         }
+        return value.trim();
+    }
+
+    /** 解码 Quoted-Printable，按 UTF-8 输出中文姓名 */
+    private String decodeQuotedPrintable(String encoded) {
+        try {
+            QuotedPrintableCodec codec = new QuotedPrintableCodec();
+            byte[] bytes = codec.decode(encoded.getBytes(StandardCharsets.US_ASCII));
+            return new String(bytes, StandardCharsets.UTF_8).trim();
+        } catch (DecoderException e) {
+            // 编解码失败时退回原始内容，保证单条记录损坏不影响整次导入
+            System.err.println("VCF Quoted-Printable 解码失败: " + e.getMessage());
+            return encoded.trim();
+        }
+    }
+
+    /** 归一化号码：只保留数字与 '+'，便于与来电号码匹配 */
+    private String normalizePhone(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if ((c >= '0' && c <= '9') || c == '+') {
+                builder.append(c);
+            }
+        }
+        return builder.toString();
     }
 }

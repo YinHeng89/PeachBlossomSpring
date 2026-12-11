@@ -6,10 +6,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+
 import com.contacts.peachblossomspring.R;
 
 public class AboutFragment extends Fragment {
@@ -23,14 +25,16 @@ public class AboutFragment extends Fragment {
     }
 
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_about, container, false);
 
         ImageView logoImage = view.findViewById(R.id.image_logo);
         logoImage.setImageResource(R.drawable.logo_image);
 
         TextView aboutTextView = view.findViewById(R.id.text_about);
-        aboutViewModel.getText().observe(getViewLifecycleOwner(), aboutTextView::setText);
+        aboutViewModel.getTextResId().observe(getViewLifecycleOwner(),
+                resId -> aboutTextView.setText(getString(resId)));
 
         return view;
     }

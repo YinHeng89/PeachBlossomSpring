@@ -8,7 +8,7 @@
     <TextView
         android:id="@+id/textViewFloating"
         android:layout_width="140dp"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:padding="8dp"
         android:gravity="center"
         android:textColor="#FFFFFF"
